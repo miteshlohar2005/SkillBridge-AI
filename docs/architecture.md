@@ -2,33 +2,32 @@
 
 ---
 
-## 1. Current Architecture [VERIFIED]
+## 1. Current Architecture (Post-Phase 1 Hardened Baseline) [VERIFIED]
 
-The existing codebase implements a monolithic 3-container architecture (`frontend`, `backend`, `db`) with local file storage and an embedded ChromaDB store inside the backend container.
+The current codebase implements a 3-container architecture (`frontend`, `backend`, `db`) with hardened RBAC, Alembic migrations, local validated file storage, and a stabilized lazy-initialized ChromaDB store inside the backend container.
 
 ```mermaid
 flowchart LR
-    U["User Browser"] --> FE["Next.js 14 Frontend (:3000)\nlocalStorage JWT"]
-    FE -->|REST JSON| BE["FastAPI Backend (:8000)"]
-    BE -->|SQLAlchemy ORM| DB[("PostgreSQL 16 / SQLite")]
-    BE -->|PersistentClient ./chroma_db| CH[("ChromaDB\n5 static docs")]
-    BE -->|File I/O| FS["Local Disk\nstorage/resumes & serpapi_cache"]
-    BE -->|HTTPS| GROQ["Groq API\ngroq/compound & gpt-oss-20b"]
+    U["User Browser"] --> FE["Next.js 14 Frontend (:3000)\nRole-aware UI + Mobile Nav"]
+    FE -->|REST JSON + Bearer JWT| BE["FastAPI Backend (:8000)\nRBAC + Rate Limiter + Lifespan"]
+    BE -->|SQLAlchemy 2.0 + Alembic| DB[("PostgreSQL 16 / SQLite")]
+    BE -->|Lazy PersistentClient| CH[("ChromaDB\nDeduplicated 5-doc KB")]
+    BE -->|UUID File I/O| FS["Local Disk\nstorage/resumes & serpapi_cache"]
+    BE -->|HTTPS| GROQ["Groq API\nConfig-pinned Model"]
     BE -->|HTTPS| SERP["SerpApi\nGoogle Jobs & Trends"]
 ```
 
 ### Current Module Boundaries
-- **API Layer (`backend/app/api/v1/`):** `auth`, `users`, `resumes`, `jobs`, `market`, `cv`, `health`.
-- **Service Layer (`backend/app/services/`):** Auth, user, resume parsing/analysis, job matching/analysis, career assistant, AI advice, RAG service, vector store, market intelligence, SerpApi client, CV tailor, CV renderer.
-- **Data Layer (`backend/app/models/`, `repositories/`):** 3 ORM models (`User`, `Resume`, `Job`), synchronous SQLAlchemy sessions.
-- **Frontend (`frontend/app/`):** 8 App Router pages (`/`, `/login`, `/register`, `/dashboard`, `/resumes`, `/jobs`, `/jobs/[id]`, `/market`, `/cv-builder`).
+- **API Layer (`backend/app/api/v1/`):** `auth`, `users`, `admin`, `resumes`, `jobs`, `market`, `cv`, `health`.
+- **Service Layer (`backend/app/services/`):** Auth (RBAC + approval), user, validated resume parsing/analysis (unified 55-skill taxonomy), job matching/analysis, career assistant, AI advice, RAG service, lazy vector store, market intelligence, SerpApi client, CV tailor, CV renderer.
+- **Data Layer (`backend/app/models/`, `repositories/`, `alembic/`):** 3 Alembic-managed ORM models (`User`, `Resume`, `Job`), synchronous SQLAlchemy sessions (`echo=False` by default).
+- **Frontend (`frontend/app/`):** 9 App Router pages (`/`, `/login`, `/register`, `/dashboard`, `/resumes`, `/jobs`, `/jobs/[id]`, `/market`, `/cv-builder`, `/profile`).
 
-### Architectural Limitations Identified
-1. No RBAC or multi-tenant isolation in DB, API, or Vector Store.
-2. Synchronous startup coupling (`create_db_tables()`, `load_career_knowledge()` at import time).
-3. Embedded ChromaDB inside the API container prevents horizontal scaling and lacks hybrid search, HNSW tuning, and strict tenant payload filtering.
-4. Dual skill-extraction logic (`resume_analyzer.py` vs `skill_taxonomy.py`).
-5. No persistent memory, learning roadmaps, interview prep, or project marketplace.
+### Remaining Architectural Gaps (Targeted in Phases 2–6)
+1. Multi-tenant `organizations` isolation and dedicated Student / Company / College / Admin portals (Phase 2).
+2. Embedded ChromaDB remains single-node without chunking, hybrid search, reranking, or Qdrant HNSW (Phase 3).
+3. No LangGraph agentic orchestration, persistent conversation memory, learning roadmaps, or mock interviews yet (Phase 4).
+4. In-memory auth rate limiter is single-worker only (Redis backing in Phase 3/6).
 
 ---
 

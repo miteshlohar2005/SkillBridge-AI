@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import RequireAuth from "@/components/RequireAuth";
+import { useAuth } from "@/lib/auth-context";
 import {
   Alert,
   Button,
@@ -27,6 +28,9 @@ const emptyForm = {
 };
 
 function JobsContent() {
+  const { user } = useAuth();
+  const canCreateJob = user?.role === "company" || user?.role === "admin";
+
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -37,9 +41,10 @@ function JobsContent() {
     api
       .getJobs()
       .then(setJobs)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Failed to load jobs.")
-      );
+      .catch((err) => {
+        setJobs([]);
+        setError(err instanceof ApiError ? err.message : "Failed to load jobs.");
+      });
   }
 
   useEffect(loadJobs, []);
@@ -70,21 +75,25 @@ function JobsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Jobs</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Browse postings or add one to analyze it against your resume.
+            {canCreateJob
+              ? "Browse job postings or publish a new opening."
+              : "Browse postings and analyze how your resume matches."}
           </p>
         </div>
-        <Button onClick={() => setShowForm((s) => !s)}>
-          {showForm ? "Cancel" : "Add job"}
-        </Button>
+        {canCreateJob && (
+          <Button onClick={() => setShowForm((s) => !s)}>
+            {showForm ? "Cancel" : "Add job"}
+          </Button>
+        )}
       </div>
 
       {error && <Alert>{error}</Alert>}
 
-      {showForm && (
+      {canCreateJob && showForm && (
         <Card>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -159,7 +168,11 @@ function JobsContent() {
       {jobs?.length === 0 && (
         <EmptyState
           title="No jobs yet"
-          description="Add a job posting to start matching it against your resumes."
+          description={
+            canCreateJob
+              ? "Add a job posting so students can match their resumes."
+              : "No job postings are available yet. Check back soon or run a live Market scan."
+          }
         />
       )}
 

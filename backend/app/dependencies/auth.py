@@ -1,37 +1,29 @@
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import jwt, JWTError
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.config import JWT_SECRET, ALGORITHM
-from app.database.session import SessionLocal
-from app.repositories.user_repository import UserRepository
 from app.dependencies.database import get_db
+from app.models.user import ApprovalStatus, User, UserRole
+from app.repositories.user_repository import UserRepository
+from app.utils.security import decode_access_token
 
 security = HTTPBearer()
 user_repository = UserRepository()
 
 
-
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: Session = Depends(get_db)
-):
+    db: Session = Depends(get_db),
+) -> User:
     token = credentials.credentials
 
     try:
-        payload = jwt.decode(
-            token,
-            JWT_SECRET,
-            algorithms=[ALGORITHM]
-        )
-
+        payload = decode_access_token(token)
         user_id = int(payload.get("sub"))
-
-    except (JWTError, TypeError, ValueError):
+    except (ValueError, TypeError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token"
+            detail="Invalid or expired token",
         )
 
     user = user_repository.get_by_id(db, user_id)
@@ -39,13 +31,34 @@ def get_current_user(
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found"
+            detail="User not found",
+        )
+
+    if user.approval_status != ApprovalStatus.APPROVED.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is pending administrator approval or has been rejected",
         )
 
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive"
+            detail="User account is inactive",
         )
 
     return user
+
+
+def require_roles(*allowed_roles: UserRole):
+    """Return a FastAPI dependency enforcing role membership on the authenticated user."""
+    allowed_values = {role.value for role in allowed_roles}
+
+    def _role_guard(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed_values:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions for this action",
+            )
+        return current_user
+
+    return _role_guard

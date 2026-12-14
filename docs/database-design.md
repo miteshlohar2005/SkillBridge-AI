@@ -2,15 +2,15 @@
 
 ---
 
-## 1. Existing Database Schema [VERIFIED]
+## 1. Current Database Schema (Phase 1 Baseline) [VERIFIED]
 
-Defined in `backend/app/models/` and `backend/alembic/versions/` (3 tables only; `alembic` is not wired into runtime or `requirements.txt`):
+Managed by Alembic (`alembic==1.20.1`, `render_as_batch=True`, head revision `a1b2c3d4e5f6`):
 
-| Table | Columns (Actual Types) | Issues Found |
+| Table | Columns (Actual Types) | Phase 1 Status |
 | :--- | :--- | :--- |
-| `users` | `id` (PK), `full_name` (`String(100)`), `email` (`String(255)`, unique), `password` (`String(255)`), `is_active` (`Boolean`) | No `role`, no `organization_id`, no `created_at`/`updated_at`. |
-| `resumes` | `id` (PK), `user_id` (FK `users.id`), `original_filename` (`String(100)`), `stored_filename` (`String(100)`), `file_path` (`String(200)`), `file_type` (`String(50)`), `status` (`String(20)`), `created_at` (`Date`), `extracted_text` (`Text`) | `created_at` is `Date` (loses time); filename columns too short (`100`); no structured parsed JSONB or Qdrant sync status. |
-| `jobs` | `id` (PK), `title` (`String(255)`), `description` (`Text`), `company` (`String(255)`), `location` (`String(255)` nullable), `experience_required` (`String(255)` nullable), `required_skills` (`String(255)` nullable) | `required_skills` capped at 255 chars; no `organization_id` or `created_by`; not imported in `alembic/env.py`. |
+| `users` | `id` (PK), `full_name` (`String(100)`), `email` (`String(255)`, unique), `password` (`String(255)`), `role` (`String(20)`, default `'student'`), `approval_status` (`String(20)`, default `'approved'`), `is_active` (`Boolean`), `created_at` (`DateTime(timezone=True)`), `updated_at` (`DateTime(timezone=True)`) | Hardened with RBAC & approval workflow; organization FK deferred to Phase 2. |
+| `resumes` | `id` (PK), `user_id` (FK `users.id`, indexed), `original_filename` (`String(255)`), `stored_filename` (`String(255)`), `file_path` (`String(500)`), `file_type` (`String(50)`), `status` (`String(20)`), `created_at` (`DateTime(timezone=True)`), `extracted_text` (`Text`) | Widened columns, fixed timestamp & `'processed'` status; `parsed_sections` JSONB deferred to Phase 2/3. |
+| `jobs` | `id` (PK), `title` (`String(255)`), `description` (`Text`), `company` (`String(255)`), `location` (`String(255)` nullable), `experience_required` (`String(255)` nullable), `required_skills` (`Text` nullable), `created_by` (FK `users.id` `SET NULL`, indexed), `created_at` (`DateTime(timezone=True)`) | Widened `required_skills` to `Text`, added creator ownership; `organization_id` deferred to Phase 2. |
 
 ---
 

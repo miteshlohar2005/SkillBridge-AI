@@ -37,7 +37,10 @@ async function send(path: string, options: RequestInit = {}): Promise<Response> 
       if (typeof body.detail === "string") {
         detail = body.detail;
       } else if (Array.isArray(body.detail)) {
-        detail = body.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("; ");
+        detail = body.detail
+          .map((d: { msg?: string }) => d.msg)
+          .filter(Boolean)
+          .join("; ");
       }
     } catch {
       // no JSON body
@@ -58,10 +61,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 // ---- Types ----
 
+export type UserRole = "student" | "company" | "college" | "admin";
+export type ApprovalStatus = "approved" | "pending" | "rejected";
+
 export type User = {
   id: number;
   full_name: string;
   email: string;
+  role: UserRole;
+  approval_status: ApprovalStatus;
+  is_active: boolean;
+  created_at?: string | null;
 };
 
 export type Job = {
@@ -72,6 +82,8 @@ export type Job = {
   location: string | null;
   experience_required: string | null;
   required_skills: string | null;
+  created_by?: number | null;
+  created_at?: string | null;
 };
 
 export type JobCreateInput = {
@@ -86,7 +98,6 @@ export type JobCreateInput = {
 export type Resume = {
   id: number;
   original_filename: string;
-  file_path: string;
   file_type: string;
   status: string;
   created_at: string;
@@ -117,6 +128,7 @@ export function registerUser(data: {
   full_name: string;
   email: string;
   password: string;
+  role?: "student" | "company" | "college";
 }) {
   return request<User>("/api/v1/auth/register", {
     method: "POST",
@@ -142,6 +154,12 @@ export function updateProfile(data: { full_name?: string; email?: string }) {
   return request<User>("/api/v1/users/me", {
     method: "PUT",
     body: JSON.stringify(data),
+  });
+}
+
+export function deactivateAccount() {
+  return request<{ message: string }>("/api/v1/users/me", {
+    method: "DELETE",
   });
 }
 
@@ -191,10 +209,12 @@ export function askAssistant(
   resumeId: number,
   question: string
 ) {
-  const params = new URLSearchParams({ question });
   return request<{ answer: string }>(
-    `/api/v1/jobs/${jobId}/assistant/${resumeId}?${params.toString()}`,
-    { method: "POST" }
+    `/api/v1/jobs/${jobId}/assistant/${resumeId}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }
   );
 }
 
@@ -346,6 +366,12 @@ export function uploadResume(file: File) {
   return request<Resume>("/api/v1/resumes/upload", {
     method: "POST",
     body: formData,
+  });
+}
+
+export function deleteResume(resumeId: number) {
+  return request<void>(`/api/v1/resumes/${resumeId}`, {
+    method: "DELETE",
   });
 }
 

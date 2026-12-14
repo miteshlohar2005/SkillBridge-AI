@@ -10,15 +10,16 @@
 
 ---
 
-## Phase 1: Foundation, Security Hardening & Database Migrations
+## Phase 1: Foundation, Security Hardening & Database Migrations (COMPLETE)
 **Goal:** Fix all P0 security/reliability vulnerabilities and establish multi-tenant RBAC + Alembic migrations without breaking existing endpoints.
-- Add `LICENSE` and `NOTICE` preserving original attribution.
-- Fix `JWT_SECRET` startup validation, `ACCESS_TOKEN_EXPIRE_MINUTES` bug in `security.py`, password validation, and `alembic` wiring (`requirements.txt`, `env.py`, remove `create_all()` from import time, disable `echo=True`).
-- Add `role` (`student`, `company`, `college`, `admin`), `organization_id` / `tenant_id`, refresh tokens, and RBAC dependencies (`require_roles`).
-- Secure `POST /api/v1/jobs/` (company/admin only) and harden PDF/DOCX upload validation (magic bytes, size limit, filename sanitization, corrupt-PDF handling).
-- Unify `ai_service.py` config with `app/core/config.py`, unify `get_db()`, and add `POST /api/v1/jobs/{job_id}/assistant/{resume_id}` JSON body endpoint (maintaining backward compatibility or clean deprecation).
-- Fix mobile navbar and `resumes/page.tsx` `"Processed"` status badge case bug + unhandled promise rejections.
-- **Verification:** Pytest auth/RBAC/upload security tests + Alembic upgrade/downgrade test + `npm run lint` & `tsc --noEmit`.
+- [x] Configure `backend/venv` (`alembic==1.20.1`) and `frontend/node_modules` (`npm ci`); update `.env.example`, `backend/.env.example`, `docker-compose.yml`, and `backend/Dockerfile`.
+- [x] Fix `JWT_SECRET` startup validation, `ACCESS_TOKEN_EXPIRE_MINUTES` bug in `security.py`, SHA-256 pre-hashing for bcrypt, auth sliding-window rate limiter, CORS restrictions, and `echo=False` DB default.
+- [x] Add `role` (`student`, `company`, `college`, `admin`), `approval_status`, `created_at`/`updated_at`, RBAC dependencies (`require_roles`), `/api/v1/admin/users/*` approval endpoints, and `app/cli.py create-admin`.
+- [x] Secure `/api/v1/jobs/*` (company/admin write + ownership, authenticated reads) and harden PDF upload validation (extension, `%PDF-` signature, bounded size, UUID filenames, PyMuPDF parseability, `DELETE /resumes/{id}`).
+- [x] Fix `6f3a3191fd44` SQLite batch migration, add `a1b2c3d4e5f6` Phase 1 migration, move startup init into FastAPI `lifespan`, and validate upgrade/downgrade roundtrips.
+- [x] Centralize `ai_service.py` & `rag_service.py` config, remove fake AI fallbacks, switch `/assistant` to JSON body, consolidate `resume_analyzer.py` onto `skill_taxonomy.py`, stabilize ChromaDB lazy init + deduplication, fix mobile navbar, `"processed"` status casing, and add `/profile` UI.
+- [x] **Verification:** 53/53 `pytest` passed, `next lint` passed, `tsc --noEmit` passed, `next build` passed, `docker compose config -q` exited `0`, live `uvicorn` smoke test passed.
+- *Deferred to Phase 2+:* `HttpOnly` refresh cookies, Redis-backed rate limiting, Next.js 14 patch upgrade, live Postgres/Docker Compose runtime smoke test, and `LICENSE` decision.
 
 ---
 

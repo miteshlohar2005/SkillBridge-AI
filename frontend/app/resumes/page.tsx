@@ -8,14 +8,16 @@ import type { Resume, ResumeAnalysis } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 
 function statusTone(status: string) {
-  if (status === "processed" || status === "completed") return "success";
-  if (status === "failed" || status === "error") return "danger";
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "processed" || normalized === "completed") return "success";
+  if (normalized === "failed" || normalized === "error") return "danger";
   return "warning";
 }
 
 function ResumesContent() {
   const [resumes, setResumes] = useState<Resume[] | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [analyses, setAnalyses] = useState<Record<number, ResumeAnalysis | "loading" | "error">>({});
 
@@ -23,9 +25,10 @@ function ResumesContent() {
     api
       .getResumes()
       .then(setResumes)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Failed to load resumes.")
-      );
+      .catch((err) => {
+        setResumes([]);
+        setError(err instanceof ApiError ? err.message : "Failed to load resumes.");
+      });
   }
 
   useEffect(loadResumes, []);
@@ -57,13 +60,26 @@ function ResumesContent() {
     }
   }
 
+  async function handleDelete(resumeId: number) {
+    setError(null);
+    setDeletingId(resumeId);
+    try {
+      await api.deleteResume(resumeId);
+      setResumes((prev) => (prev ? prev.filter((r) => r.id !== resumeId) : prev));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete resume.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Resumes</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Upload a PDF resume to use it for job matching and career
+            Upload a PDF resume (max 5 MB) to use it for job matching and career
             analysis.
           </p>
         </div>
@@ -107,7 +123,7 @@ function ResumesContent() {
           const analysis = analyses[resume.id];
           return (
             <Card key={resume.id}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-medium text-slate-900">
                     {resume.original_filename}
@@ -116,14 +132,23 @@ function ResumesContent() {
                     Uploaded {new Date(resume.created_at).toLocaleString()}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Badge tone={statusTone(resume.status)}>{resume.status}</Badge>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone={statusTone(resume.status)}>
+                    {resume.status.toLowerCase()}
+                  </Badge>
                   <Button
                     variant="secondary"
                     onClick={() => handleAnalyze(resume.id)}
                     disabled={analysis === "loading"}
                   >
                     {analysis === "loading" ? "Analyzing..." : "Extract skills"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleDelete(resume.id)}
+                    disabled={deletingId === resume.id}
+                  >
+                    {deletingId === resume.id ? "Deleting..." : "Delete"}
                   </Button>
                 </div>
               </div>

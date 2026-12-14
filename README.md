@@ -1,52 +1,25 @@
-# SkillBridge AI
+# SkillBridge AI (formerly SkillRadar / AI Career Intelligence Platform)
 
-A full-stack app that matches a resume against a job posting and tells
-you exactly what's missing. Upload a resume, pick a job, and get a
-match score, a matched/missing skills breakdown, and AI-generated
-advice on how to close the gap — backed by a RAG pipeline over a
-vector store for the career-assistant Q&A.
+An Industry-Academia Intelligence Platform built with FastAPI, Next.js 14, PostgreSQL/SQLite, Alembic, ChromaDB (migrating to Qdrant in Phase 3), Groq, and SerpApi.
 
-## Features
+## Features (Phase 1 Baseline)
 
-- **Auth** — JWT-based register/login (`passlib` + `python-jose`).
-- **Resume upload & parsing** — PDF upload, text extraction (`pymupdf`),
-  skill extraction via a normalized skill taxonomy.
-- **Job matching** — skill-overlap match score between a resume and a
-  job posting.
-- **Career analysis** — match score + matched/missing skills +
-  prioritized recommendations.
-- **AI career advice** — LLM-generated advice (Groq) on closing the
-  skill gap for a specific job/resume pair.
-- **Career assistant** — free-form Q&A about a job/resume pairing,
-  grounded with retrieval over a Chroma vector store (RAG).
+- **Auth & RBAC** — JWT authentication (`python-jose` + SHA-256 pre-hashed `bcrypt`), sliding-window auth rate limiting, role-based access (`student`, `company`, `college`, `admin`), admin approval for company/college accounts, and CLI admin provisioning (`python -m app.cli create-admin`).
+- **Secure Resume Upload & Parsing** — Validated PDF upload (extension, `%PDF-` signature, 5 MB default cap, UUID filenames), PyMuPDF extraction, and unified 55-skill taxonomy extraction.
+- **Job Management & Matching** — Company/admin-protected job CRUD, skill-overlap matching, career analysis, and profile management (`/profile`).
+- **AI Career Advice & Assistant** — Groq-backed career advice and ChromaDB-grounded career assistant (strictly fails with HTTP `503` when `GROQ_API_KEY` is unconfigured; zero fabricated AI responses).
+- **Live Market Intelligence (SerpApi)** — Ranks missing skills by jobs unlocked per week using live Google Jobs and 12-month Google Trends data with 24h file caching.
+- **ATS CV Builder** — Rewrites resumes for target jobs using Groq with deterministic anti-fabrication provenance checks (`cv_tailor.py`) and exports ATS-clean PDF and DOCX files.
 
 ## Tech stack
 
 | Layer    | Tech |
 |----------|------|
 | Frontend | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS |
-| Backend  | FastAPI, SQLAlchemy 2.0, Pydantic v2 |
-| Auth     | JWT (`python-jose`), `passlib`/`bcrypt` password hashing |
-| AI/RAG   | Groq (LLM inference), ChromaDB (vector store, default embeddings) |
-| Database | SQLite by default (swap `DATABASE_URL` for Postgres) |
-
-## Project structure
-
-```
-backend/
-  app/
-    api/v1/        # FastAPI routers (auth, users, jobs, resumes)
-    services/      # business logic (matching, RAG, AI advice, parsing)
-    repositories/   # data access
-    models/         # SQLAlchemy models
-    schemas/        # Pydantic request/response schemas
-    tests/          # pytest suite
-frontend/
-  app/              # Next.js App Router pages
-  components/       # shared UI components
-  lib/              # API client + auth context
-Project Documentation/   # BRD/SRS, architecture, ER diagrams, API spec, etc.
-```
+| Backend  | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2 |
+| Auth     | JWT (`python-jose`), `passlib`/`bcrypt`, RBAC (`student`/`company`/`college`/`admin`) |
+| AI/RAG   | Groq (LLM inference), ChromaDB (Phase 1 local vector store; Qdrant planned in Phase 3) |
+| Database | SQLite by default (`alembic upgrade head`), PostgreSQL 16 in Docker |
 
 ## Running locally
 
@@ -55,20 +28,27 @@ Project Documentation/   # BRD/SRS, architecture, ER diagrams, API spec, etc.
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+venv\Scripts\activate             # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # fill in GROQ_API_KEY to enable AI features
+cp .env.example .env              # REQUIRED: set a strong JWT_SECRET (>= 32 chars)
+alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API is served at `http://localhost:8000`; interactive docs at
-`http://localhost:8000/docs`.
+Provision an administrator account (interactive password prompt):
+
+```bash
+cd backend
+python -m app.cli create-admin --full-name "Platform Admin" --email admin@example.com
+```
+
+The API is served at `http://localhost:8000`; interactive docs at `http://localhost:8000/docs`.
 
 ### Frontend
 
 ```bash
 cd frontend
-npm install
+npm ci
 cp .env.local.example .env.local
 npm run dev
 ```
@@ -81,9 +61,12 @@ Open `http://localhost:3000`.
 
 | Variable | Purpose |
 |----------|---------|
-| `DATABASE_URL` | SQLAlchemy connection string (defaults to local SQLite) |
-| `JWT_SECRET` | Secret used to sign access tokens — set a real value outside dev |
-| `GROQ_API_KEY` | Enables `/ai-advice` and `/assistant` endpoints |
+| `DATABASE_URL` | SQLAlchemy connection string (defaults to `sqlite:///./app.db`) |
+| `JWT_SECRET` | **Required** (>= 32 random chars; startup fails if missing or weak) |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT access token lifetime in minutes (default `60`) |
+| `GROQ_API_KEY` | Enables `/ai-advice`, `/assistant`, and `/cv/tailor` endpoints |
+| `GROQ_MODEL` | Groq model identifier (default `openai/gpt-oss-20b`) |
+| `SERPAPI_KEY` | Enables `/market/scan` and `/cv/job-search` endpoints |
 
 **`frontend/.env.local`** (see `frontend/.env.local.example`)
 
@@ -93,61 +76,32 @@ Open `http://localhost:3000`.
 
 ## Running with Docker
 
-Requires Docker Desktop (or Docker Engine + Compose plugin).
-
 ```bash
-cp .env.example .env     # fill in JWT_SECRET, POSTGRES_PASSWORD, GROQ_API_KEY
+cp .env.example .env     # fill in POSTGRES_PASSWORD, JWT_SECRET (>= 32 chars), GROQ_API_KEY, SERPAPI_KEY
 docker compose up --build
 ```
 
-This starts three containers:
-
-| Service | URL | Notes |
-|---------|-----|-------|
-| `frontend` | http://localhost:3000 | Next.js, standalone build |
-| `backend` | http://localhost:8000 | FastAPI, docs at `/docs` |
-| `db` | — | Postgres 16, data persisted in a named volume |
-
-The vector store (`chroma_data`) and uploaded resumes (`resumes_data`)
-are also persisted in named Docker volumes, so they survive
-`docker compose down` (use `docker compose down -v` to wipe everything).
-
-`NEXT_PUBLIC_API_URL` is baked into the frontend at **build** time
-(Next.js inlines `NEXT_PUBLIC_*` vars at build, not runtime) — if you
-change it in `.env`, re-run with `--build` for it to take effect.
-
-To stop: `docker compose down`.
+Services:
+- `frontend`: `http://localhost:3000`
+- `backend`: `http://localhost:8000` (runs `alembic upgrade head` on startup; healthcheck at `/api/v1/health`)
+- `db`: PostgreSQL 16 (`postgres_data` volume)
 
 ## Tests
 
 ```bash
 cd backend
-pytest
+pytest -v
+```
+
+```bash
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
 
 ## Documentation
 
-The `Project Documentation/` folder contains the full design process
-this project was built from: business requirements, architecture
-(HLD/LLD/ADRs), ER diagrams, API spec, AI/RAG design, infra plan,
-threat model, and test plan.
-
-## Known limitations / next steps
-
-- No live deployment yet — see `Project Documentation/06_DevOps` for the
-  planned Docker/CI setup.
-- Job postings are creatable by any authenticated-looking request (no
-  employer/admin role separation yet).
-- Database migrations aren't wired up (`alembic/` scaffolding exists
-  but isn't in the dependency chain — schema is created via
-  `create_all` on startup).
-
-## Live market intelligence (SerpApi)
-
-The market scan page ranks the skills a candidate is missing by how many live job
-postings each one unlocks per week of learning. It uses SerpApi's Google Jobs engine for
-live postings and Google Trends for 12-month momentum. Every ranking links back to the
-postings that produced it.
-
-Set `SERPAPI_KEY` in `backend/.env` and open `/market`. Full setup, the demo script, and
-the scoring method are in [HACKATHON.md](HACKATHON.md).
+- `docs/` — Phase 0 audit report, PRD, target architecture, RBAC/security specs, database design, RAG architecture, API reference, roadmap (`phases.md`), and `phase-1-report.md`.
+- `Project Documentation/` — Original v1.0 design PDFs prepared by Akshay Mohan (preserved attribution).
+- `HACKATHON.md` — Original SkillRadar SerpApi India Hackathon 2026 submission notes.

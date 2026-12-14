@@ -29,15 +29,15 @@ export default function Home() {
     <div className="space-y-16">
       <section className="flex flex-col items-start gap-6 py-12">
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-          SkillRadar
+          SkillBridge AI
         </span>
         <h1 className="max-w-2xl text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
           Learn the skill that unlocks the most jobs.
         </h1>
         <p className="max-w-xl text-lg text-slate-600">
-          SkillRadar scans the live job market, tells you which skill to learn
-          next and what it&apos;s worth in real job postings, then builds an
-          ATS-ready CV that proves what you can do.
+          SkillBridge AI bridges academia and hiring: scan live job markets,
+          pinpoint high-ROI skills to learn next, and build provenance-verified
+          ATS-ready CVs.
         </p>
         <div className="flex gap-3">
           <Link href="/register">

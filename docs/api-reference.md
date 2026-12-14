@@ -4,34 +4,42 @@ Base prefix: `/api/v1` (plus root health `GET /`).
 
 ---
 
-## 1. Existing Implemented Endpoints [VERIFIED]
+## 1. Existing & Phase 1 Hardened Endpoints [VERIFIED]
 
-| Method | Path | Auth Required | Status / Notes |
+| Method | Path | Auth / RBAC | Status / Notes |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | No | Returns `{"message": "SkillRadar API is running!"}` |
-| `GET` | `/api/v1/health` | No | Static JSON; no DB/vector health check |
-| `POST` | `/api/v1/auth/register` | No | Registers user; no password min-length on backend |
-| `POST` | `/api/v1/auth/login` | No | Returns bearer JWT (hardcoded 60m expiry) |
-| `GET` | `/api/v1/auth/me` | Bearer | Returns `{id, full_name, email}` |
-| `GET` | `/api/v1/users/me` | Bearer | Duplicate of `/auth/me` |
-| `PUT` | `/api/v1/users/me` | Bearer | Updates `full_name` / `email` (no UI) |
-| `DELETE` | `/api/v1/users/me` | Bearer | Sets `is_active = False` (no UI) |
-| `POST` | `/api/v1/resumes/upload` | Bearer | Uploads PDF, extracts text via PyMuPDF |
-| `GET` | `/api/v1/resumes/` | Bearer | Lists current user's resumes |
-| `GET` | `/api/v1/resumes/{resume_id}/analysis` | Bearer (owner) | Returns `{name, skills}` using 21-skill regex |
-| `POST` | `/api/v1/jobs/` | **NONE (BUG)** | Unauthenticated job creation |
-| `GET` | `/api/v1/jobs/` | No | Lists all jobs (no pagination) |
-| `GET` | `/api/v1/jobs/{job_id}` | No | Gets job by ID |
-| `GET` | `/api/v1/jobs/{job_id}/skills` | No | Splits `required_skills` CSV string |
-| `POST` | `/api/v1/jobs/{job_id}/match/{resume_id}` | Bearer (resume owner) | Returns `{match_score, matched_skills, missing_skills}` |
-| `POST` | `/api/v1/jobs/{job_id}/career-analysis/{resume_id}` | Bearer (resume owner) | Adds `skill_gap_count` & flat `recommendations` |
-| `POST` | `/api/v1/jobs/{job_id}/ai-advice/{resume_id}` | Bearer (resume owner) | Groq advice (uses `groq/compound`) or template fallback |
-| `POST` | `/api/v1/jobs/{job_id}/assistant/{resume_id}` | Bearer (resume owner) | **Query param `?question=`**; stateless RAG + Groq |
-| `POST` | `/api/v1/market/scan` | Bearer (resume owner) | Live SerpApi Google Jobs + Trends ROI scan |
-| `POST` | `/api/v1/cv/tailor` | Bearer (resume owner) | Groq tailored JSON CV + provenance checks + ATS score |
-| `POST` | `/api/v1/cv/render/pdf` | Bearer | Renders `TailoredCV` to PDF bytes |
-| `POST` | `/api/v1/cv/render/docx` | Bearer | Renders `TailoredCV` to DOCX bytes |
-| `GET` | `/api/v1/cv/job-search` | Bearer | Searches Google Jobs via SerpApi |
+| `GET` | `/` | No | Returns `{"message": "SkillBridge AI API is running!", "version": "1.1.0"}` |
+| `GET` | `/api/v1/health` | No | Executes `SELECT 1` DB connectivity check (`503` on failure) |
+| `POST` | `/api/v1/auth/register` | No (Rate-limited) | Student auto-approved; company/college created `pending`; `admin` rejected (`403`) |
+| `POST` | `/api/v1/auth/login` | No (Rate-limited) | Rejects `pending`/`rejected`/`inactive` (`403`); returns JWT using `ACCESS_TOKEN_EXPIRE_MINUTES` |
+| `GET` | `/api/v1/auth/me` | Bearer | Returns `{id, full_name, email, role, approval_status, is_active, created_at}` |
+| `GET` | `/api/v1/users/me` | Bearer | Returns current user profile |
+| `PUT` | `/api/v1/users/me` | Bearer | Updates `full_name` / `email` (wired to `/profile` UI) |
+| `DELETE` | `/api/v1/users/me` | Bearer | Sets `is_active = False` (wired to `/profile` UI) |
+| `GET` | `/api/v1/admin/users/pending` | `admin` | Lists pending company/college registrations |
+| `POST` | `/api/v1/admin/users/{user_id}/approve` | `admin` | Approves and activates pending user |
+| `POST` | `/api/v1/admin/users/{user_id}/reject` | `admin` | Rejects and deactivates user |
+| `PATCH` | `/api/v1/admin/users/{user_id}/role` | `admin` | Updates role (blocks admin self-demotion) |
+| `POST` | `/api/v1/resumes/upload` | `student`, `admin` | Validates `.pdf`, `%PDF-`, size limit, PyMuPDF parse; stores UUID filename |
+| `GET` | `/api/v1/resumes/` | `student`, `admin` | Lists current user's resumes (`file_path` omitted) |
+| `GET` | `/api/v1/resumes/{resume_id}` | `student`, `admin` (owner) | Fetches owned resume metadata |
+| `DELETE` | `/api/v1/resumes/{resume_id}` | `student`, `admin` (owner) | Deletes owned resume DB record and file |
+| `GET` | `/api/v1/resumes/{resume_id}/analysis` | `student`, `admin` (owner) | Returns `{name, skills}` using unified 55-skill taxonomy |
+| `POST` | `/api/v1/jobs/` | `company`, `admin` | Creates job posting recording `created_by` |
+| `GET` | `/api/v1/jobs/` | Bearer | Lists job postings (newest first) |
+| `GET` | `/api/v1/jobs/{job_id}` | Bearer | Gets job by ID |
+| `PUT` | `/api/v1/jobs/{job_id}` | `company` (owner), `admin` | Updates owned job posting |
+| `DELETE` | `/api/v1/jobs/{job_id}` | `company` (owner), `admin` | Deletes owned job posting |
+| `GET` | `/api/v1/jobs/{job_id}/skills` | Bearer | Splits `required_skills` CSV string |
+| `POST` | `/api/v1/jobs/{job_id}/match/{resume_id}` | `student`, `admin` (owner) | Returns `{match_score, matched_skills, missing_skills}` |
+| `POST` | `/api/v1/jobs/{job_id}/career-analysis/{resume_id}` | `student`, `admin` (owner) | Adds `skill_gap_count` & recommendations |
+| `POST` | `/api/v1/jobs/{job_id}/ai-advice/{resume_id}` | `student`, `admin` (owner) | Groq advice (`503` if unconfigured, `429`/`502` on upstream failure) |
+| `POST` | `/api/v1/jobs/{job_id}/assistant/{resume_id}` | `student`, `admin` (owner) | **JSON body `{question}`**; Chroma RAG + Groq (`503`/`429`/`502` on errors) |
+| `POST` | `/api/v1/market/scan` | `student`, `admin` (owner) | Live SerpApi Google Jobs + Trends ROI scan |
+| `POST` | `/api/v1/cv/tailor` | `student`, `admin` (owner) | Groq tailored JSON CV + provenance checks + ATS score |
+| `POST` | `/api/v1/cv/render/pdf` | `student`, `admin` | Renders `TailoredCV` to PDF bytes |
+| `POST` | `/api/v1/cv/render/docx` | `student`, `admin` | Renders `TailoredCV` to DOCX bytes |
+| `GET` | `/api/v1/cv/job-search` | `student`, `admin` | Searches Google Jobs via SerpApi |
 
 ---
 

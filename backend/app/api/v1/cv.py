@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from app.dependencies.auth import get_current_user
+from app.dependencies.auth import require_roles
 from app.dependencies.database import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.resume_repository import ResumeRepository
 from app.schemas.cv import CVTailorRequest, CVTailorResponse, JobPostingOut, TailoredCV
 from app.services.cv_render import render_docx, render_pdf, safe_filename
@@ -19,7 +19,7 @@ DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 def tailor(
     data: CVTailorRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(UserRole.STUDENT, UserRole.ADMIN)),
 ):
     resume = ResumeRepository().get_by_id(db, data.resume_id, current_user.id)
     if not resume:
@@ -44,12 +44,18 @@ def _download(content: bytes, media_type: str, filename: str) -> Response:
 
 
 @router.post("/render/pdf")
-def download_pdf(cv: TailoredCV, current_user: User = Depends(get_current_user)):
+def download_pdf(
+    cv: TailoredCV,
+    _: User = Depends(require_roles(UserRole.STUDENT, UserRole.ADMIN)),
+):
     return _download(render_pdf(cv), "application/pdf", safe_filename(cv, "pdf"))
 
 
 @router.post("/render/docx")
-def download_docx(cv: TailoredCV, current_user: User = Depends(get_current_user)):
+def download_docx(
+    cv: TailoredCV,
+    _: User = Depends(require_roles(UserRole.STUDENT, UserRole.ADMIN)),
+):
     return _download(render_docx(cv), DOCX_MIME, safe_filename(cv, "docx"))
 
 
@@ -57,7 +63,7 @@ def download_docx(cv: TailoredCV, current_user: User = Depends(get_current_user)
 def job_search(
     q: str = Query(min_length=2, max_length=120),
     location: str = Query(default="India", max_length=120),
-    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_roles(UserRole.STUDENT, UserRole.ADMIN)),
 ):
     try:
         data = SerpApiClient().search("google_jobs", q=q, location=location)

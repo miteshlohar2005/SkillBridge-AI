@@ -1,12 +1,22 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.models.user import ApprovalStatus, UserRole
 
 
 class UserCreate(BaseModel):
-    full_name: str
+    full_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
-    password: str
+    password: str = Field(min_length=8, max_length=256)
+    role: UserRole = UserRole.STUDENT
 
-
+    @field_validator("role", mode="before")
+    @classmethod
+    def _normalize_role(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
 
 class UserResponse(BaseModel):
@@ -14,10 +24,15 @@ class UserResponse(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: UserRole = UserRole.STUDENT
+    approval_status: ApprovalStatus = ApprovalStatus.APPROVED
+    is_active: bool = True
+    created_at: datetime | None = None
+
 
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=256)
 
 
 class TokenResponse(BaseModel):
@@ -26,5 +41,16 @@ class TokenResponse(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    full_name: str | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
     email: EmailStr | None = None
+
+
+class AdminRoleUpdate(BaseModel):
+    role: UserRole
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _normalize_role(cls, value):
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value

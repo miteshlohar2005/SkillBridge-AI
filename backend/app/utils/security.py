@@ -1,41 +1,78 @@
+import base64
+import hashlib
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from jose import JWTError, jwt
 from passlib.context import CryptContext
-from datetime import datetime, timedelta,timezone
-from jose import jwt    
-from app.core.config import JWT_SECRET, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+
+from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, get_jwt_secret
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+_PREHASH_PREFIX = "$sha256-bcrypt$"
 
 
-def _normalize_password_for_bcrypt(password: str) -> str:
-    """bcrypt only accepts passwords up to 72 bytes. Truncate safely to avoid runtime errors."""
-    encoded = password.encode("utf-8")[:72]
-    return encoded.decode("utf-8", errors="ignore")
+def _prehash_password(password: str) -> str:
+    """Pre-hash arbitrary-length UTF-8 passwords to a fixed 44-byte base64 SHA-256 digest."""
+    digest = hashlib.sha256(password.encode("utf-8")).digest()
+    return base64.b64encode(digest).decode("ascii")
 
 
-def create_access_token(user_id: int) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(
-        minutes=60
-    )
+def hash_password(password: str) -> str:
+    """Hash a password securely without silent >72-byte truncation."""
+    prehashed = _prehash_password(password)
+    return f"{_PREHASH_PREFIX}{pwd_context.hash(prehashed)}"
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verify a password against current pre-hashed or legacy bcrypt hashes."""
+    if not hashed_password:
+        return False
+
+    if hashed_password.startswith(_PREHASH_PREFIX):
+        raw_hash = hashed_password[len(_PREHASH_PREFIX):]
+        return pwd_context.verify(_prehash_password(plain_password), raw_hash)
+
+    # Legacy hash compatibility for existing <=72-byte passwords; never silently truncate >72 bytes.
+    if len(plain_password.encode("utf-8")) > 72:
+        return False
+    return pwd_context.verify(plain_password, hashed_password)
+
+
+def create_access_token(
+    user_id: int,
+    role: str = "student",
+    expires_delta: timedelta | None = None,
+) -> str:
+    """Create a signed JWT access token honoring ACCESS_TOKEN_EXPIRE_MINUTES."""
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
 
     payload = {
         "sub": str(user_id),
-        "exp": expire
+        "role": role,
+        "type": "access",
+        "iat": int(now.timestamp()),
+        "exp": expire,
+        "jti": uuid.uuid4().hex,
     }
 
-    return jwt.encode(
-        payload,
-        JWT_SECRET,
-        algorithm=ALGORITHM
-    )
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-"""Convert a plain-text password into a secure hash."""
-def hash_password(password: str):
-    normalized_password = _normalize_password_for_bcrypt(password)
-    return pwd_context.hash(normalized_password)
+    return jwt.encode(payload, get_jwt_secret(), algorithm=ALGORITHM)
 
 
-"""Compare the user's password with the stored hash."""
-def verify_password(plain_password: str, hashed_password: str):
-    normalized_password = _normalize_password_for_bcrypt(plain_password)
-    return pwd_context.verify(normalized_password, hashed_password)
+def decode_access_token(token: str) -> dict:
+    """Decode and strictly validate required JWT claims and signature."""
+    try:
+        payload = jwt.decode(
+            token,
+            get_jwt_secret(),
+            algorithms=[ALGORITHM],
+            options={"require_sub": True, "require_exp": True},
+        )
+    except JWTError as exc:
+        raise ValueError("Invalid or expired token") from exc
 
+    if payload.get("type") != "access":
+        raise ValueError("Invalid token type")
+
+    return payload

@@ -27,10 +27,15 @@ function MarketContent() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getResumes().then((list) => {
-      setResumes(list);
-      if (list.length > 0) setResumeId(list[0].id);
-    });
+    api
+      .getResumes()
+      .then((list) => {
+        setResumes(list);
+        if (list.length > 0) setResumeId(list[0].id);
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : "Failed to load resumes.");
+      });
   }, []);
 
   async function handleScan(event: FormEvent<HTMLFormElement>) {

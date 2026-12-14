@@ -1,32 +1,28 @@
+import logging
+
+from groq import Groq, GroqError, RateLimitError
+
+from app.core.config import GROQ_API_KEY, GROQ_MODEL, RAG_TOP_K
+from app.services.ai_service import AIConfigurationError, AIRateLimitError, AIServiceError
 from app.services.career_analysis import analyze_career_fit
 from app.services.rag_service import retrieve_career_context
-from app.core.config import GROQ_API_KEY, GROQ_MODEL
-from groq import Groq
+
+logger = logging.getLogger(__name__)
 
 
 def generate_career_assistant_response(
     question: str,
     resume_skills: list[str],
-    job_skills: list[str]
+    job_skills: list[str],
 ) -> str:
-
     if not GROQ_API_KEY:
-        return (
-            "The AI career assistant isn't configured yet — set GROQ_API_KEY "
-            "to enable this feature."
+        raise AIConfigurationError(
+            "The AI career assistant is not configured yet (GROQ_API_KEY is missing)."
         )
 
-    analysis = analyze_career_fit(
-        resume_skills,
-        job_skills
-    )
-
-    context = retrieve_career_context(
-        question,
-        n_results=3
-    )
-
-    context_text = "\n\n".join(context)
+    analysis = analyze_career_fit(resume_skills, job_skills)
+    context = retrieve_career_context(question, n_results=RAG_TOP_K)
+    context_text = "\n\n".join(context) if context else "No supplemental knowledge snippets available."
 
     prompt = f"""
 Candidate skills:
@@ -66,26 +62,38 @@ career development — try asking something like 'what skill should I
 prioritize?' or 'how does my experience compare to this role?'"
 """
 
-    client = Groq(api_key=GROQ_API_KEY)
-    response = client.chat.completions.create(
-        model=GROQ_MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You are a career assistant scoped strictly to this "
-                    "candidate's resume, this job posting, their skill gap, "
-                    "and general career/professional development. You must "
-                    "refuse — not creatively reinterpret — any question "
-                    "outside that scope, using the exact refusal message "
-                    "the user prompt specifies."
-                )
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
-    )
+    try:
+        client = Groq(api_key=GROQ_API_KEY)
+        response = client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a career assistant scoped strictly to this "
+                        "candidate's resume, this job posting, their skill gap, "
+                        "and general career/professional development. You must "
+                        "refuse — not creatively reinterpret — any question "
+                        "outside that scope, using the exact refusal message "
+                        "the user prompt specifies."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+        )
+    except RateLimitError as exc:
+        logger.warning("Groq rate limit hit in career assistant: %s", exc)
+        raise AIRateLimitError(
+            "The AI assistant is temporarily rate-limited. Please try again in a minute."
+        ) from exc
+    except GroqError as exc:
+        logger.error("Groq API error in career assistant: %s", exc)
+        raise AIServiceError("AI career assistant failed due to an upstream error.") from exc
+    except Exception as exc:
+        logger.error("Unexpected error in career assistant: %s", exc)
+        raise AIServiceError("AI career assistant failed.") from exc
 
-    return response.choices[0].message.content
+    content = response.choices[0].message.content if response.choices else None
+    if not content or not content.strip():
+        raise AIServiceError("AI career assistant returned an empty response.")
+    return content.strip()

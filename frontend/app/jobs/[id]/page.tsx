@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import RequireAuth from "@/components/RequireAuth";
+import { useAuth } from "@/lib/auth-context";
 import CareerAnalysisResult from "@/components/CareerAnalysis";
 import Markdown from "@/components/Markdown";
 import { Alert, Badge, Button, Card, Spinner, Textarea } from "@/components/ui";
@@ -11,6 +13,8 @@ import type { CareerAnalysis, Job, Resume } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 
 function JobDetailContent() {
+  const { user } = useAuth();
+  const isStudentOrAdmin = user?.role === "student" || user?.role === "admin";
   const params = useParams<{ id: string }>();
   const jobId = Number(params.id);
 
@@ -34,7 +38,11 @@ function JobDetailContent() {
 
   useEffect(() => {
     if (!jobId) return;
-    Promise.all([api.getJob(jobId), api.getResumes()])
+    const resumePromise = isStudentOrAdmin
+      ? api.getResumes()
+      : Promise.resolve([] as Resume[]);
+
+    Promise.all([api.getJob(jobId), resumePromise])
       .then(([jobData, resumeData]) => {
         setJob(jobData);
         setResumes(resumeData);
@@ -43,7 +51,17 @@ function JobDetailContent() {
       .catch((err) =>
         setLoadError(err instanceof ApiError ? err.message : "Failed to load job.")
       );
-  }, [jobId]);
+  }, [jobId, isStudentOrAdmin]);
+
+  function handleSelectResume(newId: number) {
+    setSelectedResumeId(newId);
+    setAnalysis(null);
+    setAnalysisError(null);
+    setAdvice(null);
+    setAdviceError(null);
+    setAnswer(null);
+    setAskError(null);
+  }
 
   async function runAnalysis() {
     if (!selectedResumeId) return;
@@ -132,50 +150,56 @@ function JobDetailContent() {
         </p>
       </Card>
 
-      <Card>
-        <h2 className="text-base font-semibold text-slate-900">
-          Analyze against a resume
-        </h2>
+      {isStudentOrAdmin && (
+        <Card>
+          <h2 className="text-base font-semibold text-slate-900">
+            Analyze against a resume
+          </h2>
 
-        {resumes.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
-            You don&apos;t have any resumes yet. Upload one on the{" "}
-            <a href="/resumes" className="font-medium text-brand-600">
-              Resumes page
-            </a>{" "}
-            first.
-          </p>
-        ) : (
-          <>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <select
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                value={selectedResumeId ?? ""}
-                onChange={(e) => setSelectedResumeId(Number(e.target.value))}
-              >
-                {resumes.map((resume) => (
-                  <option key={resume.id} value={resume.id}>
-                    {resume.original_filename}
-                  </option>
-                ))}
-              </select>
-              <Button onClick={runAnalysis} disabled={analysisLoading}>
-                {analysisLoading ? "Analyzing..." : "Run career analysis"}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={runAdvice}
-                disabled={adviceLoading}
-              >
-                {adviceLoading ? "Thinking..." : "Get AI advice"}
-              </Button>
-            </div>
+          {resumes.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">
+              You don&apos;t have any resumes yet. Upload one on the{" "}
+              <Link href="/resumes" className="font-medium text-brand-600">
+                Resumes page
+              </Link>{" "}
+              first.
+            </p>
+          ) : (
+            <>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <select
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  value={selectedResumeId ?? ""}
+                  onChange={(e) => handleSelectResume(Number(e.target.value))}
+                >
+                  {resumes.map((resume) => (
+                    <option key={resume.id} value={resume.id}>
+                      {resume.original_filename}
+                    </option>
+                  ))}
+                </select>
+                <Button onClick={runAnalysis} disabled={analysisLoading}>
+                  {analysisLoading ? "Analyzing..." : "Run career analysis"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={runAdvice}
+                  disabled={adviceLoading}
+                >
+                  {adviceLoading ? "Thinking..." : "Get AI advice"}
+                </Button>
+              </div>
 
-            {analysisError && <Alert className="mt-4">{analysisError}</Alert>}
-            {adviceError && <Alert className="mt-4" tone="warning">{adviceError}</Alert>}
-          </>
-        )}
-      </Card>
+              {analysisError && <Alert className="mt-4">{analysisError}</Alert>}
+              {adviceError && (
+                <Alert className="mt-4" tone="warning">
+                  {adviceError}
+                </Alert>
+              )}
+            </>
+          )}
+        </Card>
+      )}
 
       {analysis && <CareerAnalysisResult data={analysis} />}
 
@@ -188,7 +212,7 @@ function JobDetailContent() {
         </Card>
       )}
 
-      {resumes.length > 0 && (
+      {isStudentOrAdmin && resumes.length > 0 && (
         <Card>
           <h2 className="text-base font-semibold text-slate-900">
             Ask the career assistant
@@ -204,7 +228,11 @@ function JobDetailContent() {
               {askLoading ? "Asking..." : "Ask"}
             </Button>
           </form>
-          {askError && <Alert className="mt-4" tone="warning">{askError}</Alert>}
+          {askError && (
+            <Alert className="mt-4" tone="warning">
+              {askError}
+            </Alert>
+          )}
           {answer && (
             <div className="mt-4 rounded-lg bg-slate-50 p-4">
               <Markdown>{answer}</Markdown>

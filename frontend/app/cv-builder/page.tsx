@@ -106,11 +106,16 @@ function CVBuilderContent() {
   const [error, setError] = useState<string | null>(null);
 
   function loadResumes(selectId?: number) {
-    api.getResumes().then((list) => {
-      setResumes(list);
-      if (selectId) setResumeId(selectId);
-      else if (list.length > 0) setResumeId((current) => current ?? list[0].id);
-    });
+    api
+      .getResumes()
+      .then((list) => {
+        setResumes(list);
+        if (selectId) setResumeId(selectId);
+        else if (list.length > 0) setResumeId((current) => current ?? list[0].id);
+      })
+      .catch((err) => {
+        setError(errorMessage(err, "Failed to load resumes."));
+      });
   }
 
   useEffect(() => loadResumes(), []);

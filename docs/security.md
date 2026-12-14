@@ -2,20 +2,20 @@
 
 ---
 
-## 1. Security Vulnerabilities Identified in Current Codebase [VERIFIED]
+## 1. Security Vulnerabilities Status (Phase 0 Findings -> Phase 1 Remediations)
 
-| Severity | Finding | File Evidence |
+| Severity | Finding | Phase 1 Resolution Status |
 | :--- | :--- | :--- |
-| **CRITICAL** | Unauthenticated `POST /api/v1/jobs/` allows anonymous users to create job records. | [backend/app/api/v1/jobs.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/api/v1/jobs.py#L30-L42) |
-| **HIGH** | Unsafe default `JWT_SECRET="dev-secret-key"` if env var is unset; no startup environment validation. | [backend/app/core/config.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/core/config.py#L17) |
-| **HIGH** | `create_access_token()` hardcodes `minutes=60` and ignores `ACCESS_TOKEN_EXPIRE_MINUTES`. | [backend/app/utils/security.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/utils/security.py#L13-L27) |
-| **HIGH** | No RBAC (`User` has no `role` or `organization_id`); no company/college/admin separation. | [backend/app/models/user.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/models/user.py#L7-L14) |
-| **HIGH** | File upload trusts spoofable `file.content_type == "application/pdf"`, has no max file size limit (DoS via `file.file.read()`), and uses unsanitized `file.filename` in disk path (`f"{uuid4()}_{file.filename}"`). | [backend/app/services/resume_service.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/services/resume_service.py#L25-L42) |
-| **MEDIUM** | JWT stored in browser `localStorage` (`access_token`), vulnerable to exfiltration if any XSS occurs. | [frontend/lib/auth-context.tsx](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/frontend/lib/auth-context.tsx#L34), [frontend/lib/api.ts](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/frontend/lib/api.ts#L14) |
-| **MEDIUM** | `echo=True` on SQLAlchemy engine logs raw SQL to stdout; `DEBUG=True` default. | [backend/app/database/database.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/database/database.py#L4) |
-| **MEDIUM** | No rate limiting on `/auth/login`, `/auth/register`, or expensive LLM/SerpApi endpoints (`/market/scan`, `/cv/tailor`, `/assistant`). | `backend/app/api/v1/*` |
-| **MEDIUM** | `UserCreate.password` has no backend min-length/complexity validation; `_normalize_password_for_bcrypt` silently truncates >72 bytes. | [backend/app/schemas/user.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/schemas/user.py#L4-L7), [security.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/utils/security.py#L7-L10) |
-| **LOW** | `alembic.ini` contains placeholder `postgres:password`; CORS permits `allow_methods=["*"]` & `allow_headers=["*"]`; `question` passed in URL query string on `/assistant`. | [alembic.ini](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/alembic.ini#L89), [main.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/main.py#L22-L28), [jobs.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/api/v1/jobs.py#L233) |
+| **CRITICAL** | Unauthenticated `POST /api/v1/jobs/` allowed anonymous job creation. | **FIXED** — Protected `POST`/`PUT`/`DELETE /jobs/*` with `require_roles(COMPANY, ADMIN)` + ownership check; `GET /jobs/*` requires `get_current_user`. |
+| **HIGH** | Unsafe default `JWT_SECRET="dev-secret-key"` if env var was unset. | **FIXED** — Removed fallback; `get_jwt_secret()` and lifespan `validate_security_settings()` fail fast if missing, placeholder, or `< 32` chars. |
+| **HIGH** | `create_access_token()` hardcoded `minutes=60` ignoring config. | **FIXED** — Uses `ACCESS_TOKEN_EXPIRE_MINUTES`; adds `role`, `type="access"`, `iat`, `jti`; validates claims on decode. |
+| **HIGH** | No RBAC (`User` had no `role` or approval workflow). | **FIXED** — Added `UserRole` (`student`, `company`, `college`, `admin`), `ApprovalStatus`, admin provisioning CLI, `/api/v1/admin/users/*`, and `require_roles()`. |
+| **HIGH** | Upload trusted `Content-Type`, lacked size cap, and used unsanitized `file.filename`. | **FIXED** — Validates `.pdf` extension, `%PDF-` signature, `MAX_RESUME_UPLOAD_BYTES` bounded read, PyMuPDF parseability, and `uuid4().hex.pdf` storage. |
+| **MEDIUM** | `echo=True` on SQLAlchemy engine; `DEBUG=True` default. | **FIXED** — `DEBUG=False` and `SQLALCHEMY_ECHO=False` defaults; sanitized 500 handler in `main.py`. |
+| **MEDIUM** | No rate limiting on auth endpoints. | **FIXED (Single-Worker)** — Sliding-window rate limiter on `/auth/login` and `/auth/register` (`429` + `Retry-After`). Redis backing scheduled for Phase 3/6. |
+| **MEDIUM** | `UserCreate.password` lacked min-length; silent >72-byte bcrypt truncation. | **FIXED** — Backend enforces `min_length=8`; passwords pre-hashed with SHA-256 (`$sha256-bcrypt$`) preserving full entropy with legacy hash fallback. |
+| **LOW** | `alembic.ini` placeholder password; wildcard CORS methods/headers; `?question=` query param. | **FIXED** — `alembic.ini` cleaned & overridden in `env.py`; CORS restricted to explicit methods/headers; `/assistant` moved to JSON body `CareerAssistantRequest`. |
+| **MEDIUM (OPEN)** | JWT stored in browser `localStorage` (`access_token`); `next@14.2.15` npm advisory. | **OPEN (Phase 2/6)** — Migrate to `HttpOnly` refresh cookies and patch Next.js version. |
 
 ---
 

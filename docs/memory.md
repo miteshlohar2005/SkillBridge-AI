@@ -1,47 +1,52 @@
 # SkillBridge AI — Project Memory, Decisions & Task Tracker
 
 **Last Updated:** 2026-12-14  
-**Current Phase:** Phase 0 (Repository Audit & Architecture Blueprint) — Complete, awaiting user review before Phase 1.
+**Current Phase:** Phase 1 (Setup, Security Hardening, RBAC Foundation, Migrations, Bug Fixes) — **COMPLETE**; ready for Phase 2 upon user review.
 
 ---
 
 ## 1. Project Context Summary
-- **Origin:** Forked/initialized from `AI Career Intelligence Platform` (original docs by Akshay Mohan) and `SkillRadar` (SerpApi India Hackathon 2026 submission).
-- **Target Transformation:** Evolve into **SkillBridge AI — Industry-Academia Intelligence Platform** with multi-tenant RBAC (Student, Company, College, Admin), Qdrant Hybrid RAG + Reranking + LangGraph Agentic RAG, RAG evaluation, Learning Roadmaps, Interview Prep, and Industry Project Marketplace.
+- **Origin:** Built on `AI Career Intelligence Platform` (original docs by Akshay Mohan) and `SkillRadar` (SerpApi India Hackathon 2026 submission).
+- **Target Transformation:** **SkillBridge AI — Industry-Academia Intelligence Platform** with multi-tenant RBAC, Qdrant Hybrid RAG + Reranking + LangGraph Agentic RAG, RAG evaluation, Learning Roadmaps, Interview Prep, and Industry Project Marketplace.
 - **Active Workspace:** `c:\Users\lohar\Desktop\SkillBridge AI`
-- **Git Remote:** `https://github.com/miteshlohar2005/SkillBridge-AI.git` (local `main` at `8289523`, 1 commit behind `origin/main` at audit time).
+- **Git Remote:** `https://github.com/miteshlohar2005/SkillBridge-AI.git` (local `main` at `10d5765`, `[origin/main: ahead 1, behind 1]` prior to Phase 1 uncommitted edits).
 
 ---
 
-## 2. Key Decisions Locked in Phase 0
+## 2. Key Decisions Locked Through Phase 1
 1. Keep **FastAPI + SQLAlchemy 2.0 + PostgreSQL 16 + Next.js 14/React 18 + Tailwind CSS** as core web stack.
 2. Preserve working **SerpApi Market Intelligence** (`market_intelligence.py`) and **Provenance-Guarded ATS CV Builder** (`cv_tailor.py`, `cv_render.py`).
-3. Replace embedded **ChromaDB** (`vector_store.py`) with **Qdrant** (Docker service, HNSW indexing, payload filtering, hybrid dense+sparse search).
-4. Introduce **LangGraph** for stateful Agentic RAG, conversation memory, learning roadmaps, and mock interviews.
-5. Enforce **Alembic** migrations and remove `Base.metadata.create_all()` from app import path.
-6. Enforce **strict security defaults** (fail-fast `JWT_SECRET`, RBAC, tenant isolation, validated uploads, no mock AI).
+3. **Fail-fast `JWT_SECRET` validation** (`>= 32` chars, no placeholder defaults) + SHA-256 pre-hashing for bcrypt (`$sha256-bcrypt$`) preserving arbitrary-length passwords and legacy hash verification.
+4. **RBAC Foundation:** 4 roles (`student`, `company`, `college`, `admin`). `admin` self-registration forbidden (`403`); `company`/`college` start `pending`/`is_active=False` until admin approval; admin provisioned via `python -m app.cli create-admin`.
+5. **Alembic Migrations:** Single schema authority (`alembic==1.20.1`, `render_as_batch=True` across SQLite & Postgres); removed import-time `create_all()` and `load_career_knowledge()` from `app/main.py` into FastAPI `lifespan`.
+6. **ChromaDB Preserved for Phase 1:** Lazy initialization, duplicate-ingestion guard, graceful `VectorStoreError` handling; Qdrant migration remains scoped for Phase 3.
 
 ---
 
 ## 3. Completed Work
-- [x] Full file-level inspection of `backend/`, `frontend/`, `docker-compose.yml`, `README.md`, `HACKATHON.md`, `AI_Career_Intelligence_Platform_Blueprint.pdf`, and all 10 PDFs in `Project Documentation/`.
-- [x] Non-destructive verification checks (`compileall`, `pytest` collection & `test_job_matching.py`, `npm run lint`, `git log`).
-- [x] Created all 12 Phase 0 documents in `docs/`.
+- [x] **Phase 0:** Full repository audit, non-destructive baseline checks, and 12 `docs/*.md` specification files.
+- [x] **Phase 1:**
+  - Created `backend/venv` (`alembic==1.20.1` + pinned `requirements.txt`) and installed `frontend/node_modules` via `npm ci`.
+  - Hardened `config.py`, `security.py`, `rate_limit.py`, `main.py` CORS/lifespan/exception handling, and `database.py` (`echo` off by default).
+  - Implemented RBAC (`UserRole`, `ApprovalStatus`, `require_roles`, `/api/v1/admin/users/*`, `app/cli.py`), secured `/api/v1/jobs/*`, `/resumes/*`, `/market/*`, `/cv/*`.
+  - Hardened PDF resume upload (extension + `%PDF-` signature + bounded read + UUID storage + parseability + `DELETE /resumes/{id}`).
+  - Fixed `6f3a3191fd44` SQLite batch compatibility, added migration `a1b2c3d4e5f6`, validated upgrade/downgrade roundtrip and data preservation.
+  - Fixed resume `"processed"` casing, mobile navbar drawer, centralized LLM config, JSON body for `/assistant`, unified 55-skill extractor, added `/profile` page, and stabilized ChromaDB RAG.
+  - Verified 53/53 backend pytest tests, frontend `lint`, `tsc --noEmit`, `next build`, live uvicorn API smoke test, and `docker compose config -q`.
 
 ---
 
-## 4. Pending Tasks (Phase 1+ Backlog)
-- [ ] **Phase 1:** Resolve license/attribution file; fix P0 security bugs (`POST /jobs/`, `JWT_SECRET`, `ACCESS_TOKEN_EXPIRE_MINUTES`, upload validation, `ai_service.py` model/env drift, `alembic` setup, mobile nav, `Processed` badge case).
-- [ ] **Phase 2:** Add multi-tenant DB schema (`organizations`, `roles`, `projects`, `roadmaps`, `chat_sessions`, `audit_logs`) + unified skill taxonomy + 4-portal UI shell.
-- [ ] **Phase 3:** Deploy Qdrant + Redis in Docker Compose; implement chunking, embedding, hybrid search, and cross-encoder reranking.
-- [ ] **Phase 4:** Implement LangGraph Agentic RAG, persistent memory, source citations, Learning Roadmap generator, and AI Interview Prep.
-- [ ] **Phase 5:** Complete Company, College/Placement, Project Marketplace, and Admin Dashboard workflows.
-- [ ] **Phase 6:** Implement RAGAS/golden-set evaluation suite, observability, CI/CD, and E2E tests.
+## 4. Pending Tasks (Phase 2+ Backlog)
+- [ ] **Phase 2:** Full multi-tenant schema (`organizations`, `student_profiles`, `company_profiles`, `college_cohorts`, `projects`, `roadmaps`, `chat_sessions`, `audit_logs`) + 4 dedicated role portals.
+- [ ] **Phase 3:** Qdrant (HNSW + hybrid dense/sparse + payload tenant filtering) + Redis + chunking + cross-encoder reranking.
+- [ ] **Phase 4:** LangGraph Agentic RAG, persistent memory, inline citations, Learning Roadmap generator, AI Mock Interviews.
+- [ ] **Phase 5:** Company, College/Placement, Project Marketplace, and Admin Dashboard workflows.
+- [ ] **Phase 6:** RAGAS/golden-set evaluation suite, observability, CI/CD, E2E tests, and `next@14` security patch upgrade.
 
 ---
 
-## 5. Open Questions / Blockers for User Review
-1. **Local Environments:** Neither `backend/venv` nor `frontend/node_modules` is installed locally yet, so full backend pytest and frontend lint/build require dependency installation in Phase 1.
-2. **Git Sync:** Local `main` is 1 commit behind `origin/main` (detected via `git status`). Clarify whether `origin/main` has updates to pull before Phase 1 edits.
-3. **License Choice:** No `LICENSE` file exists in the repo. Confirm preferred license (e.g., MIT or Apache-2.0) and attribution wording for Akshay Mohan / SkillRadar.
-4. **LLM & Embedding Providers:** Confirm whether runtime should remain Groq-primary (`openai/gpt-oss-20b` / Llama 3.3) with local HuggingFace `sentence-transformers` embeddings + cross-encoder reranker (zero external embedding API cost) or an API-based embedding provider.
+## 5. Open Questions / Remaining Items
+1. **External APIs:** Live Groq (`GROQ_API_KEY`) and SerpApi (`SERPAPI_KEY`) calls remain unverified until runtime credentials are supplied.
+2. **PostgreSQL Live Migration:** Alembic migrations were verified end-to-end on disposable SQLite databases; live PostgreSQL 16 execution awaits Docker/Postgres runtime with credentials.
+3. **Frontend Security Upgrade:** `npm ci` flagged `next@14.2.15` vulnerability advisory (`npm audit`: 18 vulnerabilities); schedule Next.js patch upgrade in Phase 2/6.
+4. **License & Git Sync:** Repository still has no `LICENSE` file, and local `main` is diverged (`ahead 1, behind 1` vs `origin/main`).

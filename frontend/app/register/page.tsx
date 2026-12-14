@@ -13,17 +13,26 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"student" | "company" | "college">("student");
   const [error, setError] = useState<string | null>(null);
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setPendingMessage(null);
     setSubmitting(true);
 
     try {
-      await register({ full_name: fullName, email, password });
-      router.push("/dashboard");
+      const outcome = await register({ full_name: fullName, email, password, role });
+      if (outcome.pendingApproval) {
+        setPendingMessage(
+          `Your ${role} account (${outcome.user.email}) has been submitted and is pending administrator approval before you can sign in.`
+        );
+      } else {
+        router.push("/dashboard");
+      }
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Unable to create account."
@@ -63,6 +72,20 @@ export default function RegisterPage() {
             />
           </div>
           <div>
+            <Label>Account type</Label>
+            <select
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              value={role}
+              onChange={(e) =>
+                setRole(e.target.value as "student" | "company" | "college")
+              }
+            >
+              <option value="student">Student / Job Seeker</option>
+              <option value="company">Company Recruiter (requires admin approval)</option>
+              <option value="college">College / Placement Cell (requires admin approval)</option>
+            </select>
+          </div>
+          <div>
             <Label>Password</Label>
             <Input
               type="password"
@@ -74,6 +97,7 @@ export default function RegisterPage() {
           </div>
 
           {error && <Alert>{error}</Alert>}
+          {pendingMessage && <Alert tone="success">{pendingMessage}</Alert>}
 
           <Button type="submit" disabled={submitting} className="w-full">
             {submitting ? "Creating account..." : "Create account"}

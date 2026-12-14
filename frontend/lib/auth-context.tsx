@@ -10,15 +10,24 @@ import {
 import * as api from "@/lib/api";
 import type { User } from "@/lib/api";
 
+type RegisterPayload = {
+  full_name: string;
+  email: string;
+  password: string;
+  role?: "student" | "company" | "college";
+};
+
+type RegisterOutcome = {
+  user: User;
+  pendingApproval: boolean;
+};
+
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (data: {
-    full_name: string;
-    email: string;
-    password: string;
-  }) => Promise<void>;
+  register: (data: RegisterPayload) => Promise<RegisterOutcome>;
+  refreshUser: () => Promise<void>;
   logout: () => void;
 };
 
@@ -61,13 +70,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refreshUser();
   }
 
-  async function register(data: {
-    full_name: string;
-    email: string;
-    password: string;
-  }) {
-    await api.registerUser(data);
-    await login(data.email, data.password);
+  async function register(data: RegisterPayload): Promise<RegisterOutcome> {
+    const created = await api.registerUser(data);
+    if (created.approval_status === "approved") {
+      await login(data.email, data.password);
+      return { user: created, pendingApproval: false };
+    }
+    return { user: created, pendingApproval: true };
   }
 
   function logout() {
@@ -76,7 +85,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, refreshUser, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

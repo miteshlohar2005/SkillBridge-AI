@@ -4,9 +4,9 @@ import { AuthProvider } from "@/lib/auth-context";
 import Navbar from "@/components/Navbar";
 
 export const metadata: Metadata = {
-  title: "SkillRadar",
+  title: "SkillBridge AI",
   description:
-    "Learn the skill that unlocks the most jobs. SkillRadar ranks the skills you're missing using live job-market data, then builds an ATS-ready CV.",
+    "Industry-Academia Intelligence Platform: match resumes to live hiring demand, close skill gaps, and build provenance-verified ATS CVs.",
 };
 
 export default function RootLayout({
