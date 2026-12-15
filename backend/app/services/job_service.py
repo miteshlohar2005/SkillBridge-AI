@@ -19,6 +19,7 @@ class JobService:
         db: Session,
         data: JobCreate,
         created_by: int | None = None,
+        organization_id: int | None = None,
     ) -> Job:
         job = Job(
             title=data.title.strip(),
@@ -28,6 +29,9 @@ class JobService:
             experience_required=data.experience_required.strip() if data.experience_required else None,
             required_skills=data.required_skills or ", ".join(extract_job_skills(data.description)),
             created_by=created_by,
+            organization_id=organization_id,
+            status=data.status,
+            visibility=data.visibility,
         )
         return self.repository.create(db, job)
 
@@ -52,6 +56,10 @@ class JobService:
             job.required_skills = data.required_skills.strip() or None
         elif data.description is not None and not job.required_skills:
             job.required_skills = ", ".join(extract_job_skills(job.description))
+        if data.status is not None:
+            job.status = data.status
+        if data.visibility is not None:
+            job.visibility = data.visibility
         return self.repository.update(db, job)
 
     def delete_job(self, db: Session, job: Job) -> None:

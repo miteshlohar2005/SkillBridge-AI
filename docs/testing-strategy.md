@@ -2,17 +2,23 @@
 
 ---
 
-## 1. Current Testing Baseline [VERIFIED]
+## 1. Current Testing Baseline [VERIFIED in Phase 2.1]
 
-| Test File | Coverage & Status |
+| Test Suite / Check | Coverage & Verified Status |
 | :--- | :--- |
-| [test_job_matching.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_job_matching.py) | 1 unit test (`calculate_match`). **Passed** (`1 passed in 0.04s`). |
-| [test_cv_tailor.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_cv_tailor.py) | 16 unit tests covering `filter_skills`, `merge_keywords`, `keyword_coverage`, `enforce_provenance`, PDF/DOCX render, and Groq fallback/rate-limit mocking. Not runnable locally until `backend/requirements.txt` is installed. |
-| [test_market_intelligence.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_market_intelligence.py) | 11 unit tests covering `skill_taxonomy`, `rank_skill_gaps`, and Google Trends momentum. Not runnable locally until `httpx` is installed. |
-| [test_ai_service.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_ai_service.py) | 2 unit tests with monkeypatched Groq. |
-| [test_auth_register.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_auth_register.py) | 3 integration tests using `TestClient(app)` against live configured DB (no isolated test DB fixture!). |
-| [backend/test_security.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/test_security.py) | **Misnamed manual script** (not a security test); triggers `load_career_knowledge()` + `generate_rag_answer()` at collection time. |
-| **Frontend Tests** | **None.** No unit tests, component tests, or Playwright E2E tests exist. |
+| [test_job_matching.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_job_matching.py) | Deterministic skill-overlap job matching (1 test). **Passed**. |
+| [test_cv_tailor.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_cv_tailor.py) | Provenance guards, skill filtering, PDF/DOCX render, Groq rate-limit/fallback mocking (18 tests). **Passed**. |
+| [test_market_intelligence.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/services/test_market_intelligence.py) | Skill taxonomy aliases, gap ranking, Google Trends momentum (10 tests). **Passed**. |
+| [test_ai_service.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_ai_service.py) | Groq config requirement & upstream error mapping (3 tests). **Passed**. |
+| [test_auth_register.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_auth_register.py) | Registration, long-password SHA-256 pre-hashing, duplicate email rejection (4 tests). **Passed**. |
+| [test_migrations.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_migrations.py) | Isolated Alembic upgrade/downgrade roundtrip + data preservation across Phase 1 & Phase 2 revisions (2 tests). **Passed**. |
+| [test_rag_stabilization.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_rag_stabilization.py) | ChromaDB duplicate-ingestion guard, graceful vector-store failure, JSON-body `/assistant`, non-fabricated AI refusal (4 tests). **Passed**. |
+| [test_resume_upload_security.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_resume_upload_security.py) | `%PDF-` signature validation, spoofed Content-Type rejection, upload size cap, ownership & RBAC (4 tests). **Passed**. |
+| [test_security_auth_rbac.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_security_auth_rbac.py) | JWT secret hardening, expiration claims, anti-self-admin registration, approval checks, job RBAC, rate limiting (6 tests). **Passed**. |
+| [test_phase2_portals_and_orgs.py](file:///c:/Users/lohar/Desktop/SkillBridge%20AI/backend/app/tests/test_phase2_portals_and_orgs.py) | Admin stats/users/orgs RBAC (no password leaks), Organization CRUD/membership isolation, strict College A vs B tenant isolation, Company job ownership/isolation, Student portal profile/skills/matches/gap endpoints (5 tests). **Passed**. |
+| **Total Backend (`pytest`)** | **58 passed, 1 Starlette deprecation warning** (`HTTP_413_REQUEST_ENTITY_TOO_LARGE`). |
+| **Frontend Static & Build Checks** | `npm run lint` (`0` warnings/errors), `tsc --noEmit` (`0` errors), `npm run build` (`35` routes built, exit `0`). |
+| **Live Runtime Smoke Checks** | Disposable `uvicorn` + Alembic DB verified health/logins/portal JSON responses/tenant isolation/`401`/`403`; live `node .next/standalone/server.js` returned HTTP `200` on `31` routes. Interactive Chrome DOM/Playwright tests remain pending host DevTools / Playwright availability. |
 
 ---
 

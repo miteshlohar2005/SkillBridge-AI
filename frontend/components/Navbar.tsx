@@ -14,7 +14,10 @@ type NavItem = {
 };
 
 const links: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/student/dashboard", label: "Student Portal", roles: ["student"] },
+  { href: "/company/dashboard", label: "Company Portal", roles: ["company"] },
+  { href: "/college/dashboard", label: "College Portal", roles: ["college"] },
+  { href: "/admin/dashboard", label: "Admin Portal", roles: ["admin"] },
   { href: "/resumes", label: "Resumes", roles: ["student", "admin"] },
   { href: "/jobs", label: "Jobs" },
   { href: "/market", label: "Market scan", roles: ["student", "admin"] },
@@ -33,26 +36,26 @@ export default function Navbar() {
     : [];
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <Link
           href="/"
-          className="text-lg font-semibold text-slate-900"
+          className="text-lg font-semibold text-slate-900 dark:text-slate-100"
           onClick={() => setMobileOpen(false)}
         >
           SkillBridge AI
         </Link>
 
         {!loading && user && (
-          <nav className="hidden gap-6 md:flex">
+          <nav className="hidden gap-5 md:flex">
             {visibleLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 className={`text-sm font-medium ${
                   pathname?.startsWith(link.href)
-                    ? "text-brand-600"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "text-brand-600 dark:text-brand-400"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 }`}
               >
                 {link.label}
@@ -65,7 +68,9 @@ export default function Navbar() {
           {!loading && user ? (
             <>
               <div className="hidden items-center gap-2 sm:flex">
-                <span className="text-sm text-slate-600">{user.full_name}</span>
+                <span className="text-sm text-slate-600 dark:text-slate-300">
+                  {user.full_name}
+                </span>
                 <Badge>{user.role}</Badge>
               </div>
               <Button
@@ -80,7 +85,7 @@ export default function Navbar() {
               </Button>
               <button
                 type="button"
-                className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden"
+                className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 md:hidden dark:border-slate-700 dark:text-slate-200"
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen((open) => !open)}
@@ -104,9 +109,11 @@ export default function Navbar() {
       </div>
 
       {!loading && user && mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-6 py-4 md:hidden">
-          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-            <span className="text-sm font-medium text-slate-800">{user.full_name}</span>
+        <div className="border-t border-slate-200 bg-white px-6 py-4 md:hidden dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              {user.full_name}
+            </span>
             <Badge>{user.role}</Badge>
           </div>
           <nav className="flex flex-col space-y-2">
@@ -117,8 +124,8 @@ export default function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-lg px-3 py-2 text-sm font-medium ${
                   pathname?.startsWith(link.href)
-                    ? "bg-brand-50 text-brand-600"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    ? "bg-brand-50 text-brand-600 dark:bg-slate-800 dark:text-brand-400"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
                 {link.label}

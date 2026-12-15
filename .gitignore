@@ -30,3 +30,18 @@ next-env.d.ts
 *.log
 .DS_Store
 Thumbs.db
+
+# TypeScript generated files
+*.tsbuildinfo
+
+# Temporary migration debugging scripts
+/backend/migrate_test.py
+/backend/verify_migration.py
+/test_migration.bat
+/test_migration.py
+
+# Temporary SQLite files
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite3

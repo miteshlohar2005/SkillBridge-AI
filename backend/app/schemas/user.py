@@ -27,6 +27,9 @@ class UserResponse(BaseModel):
     role: UserRole = UserRole.STUDENT
     approval_status: ApprovalStatus = ApprovalStatus.APPROVED
     is_active: bool = True
+    organization_id: int | None = None
+    organization_name: str | None = None
+    cohort_id: int | None = None
     created_at: datetime | None = None
 
 

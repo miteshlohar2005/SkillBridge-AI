@@ -10,6 +10,8 @@ class JobCreate(BaseModel):
     location: str | None = Field(default=None, max_length=255)
     experience_required: str | None = Field(default=None, max_length=255)
     required_skills: str | None = Field(default=None, max_length=5000)
+    status: str = Field(default="open", pattern="^(open|closed)$")
+    visibility: str = Field(default="public", pattern="^(public|college_exclusive)$")
 
 
 class JobUpdate(BaseModel):
@@ -19,6 +21,8 @@ class JobUpdate(BaseModel):
     location: str | None = Field(default=None, max_length=255)
     experience_required: str | None = Field(default=None, max_length=255)
     required_skills: str | None = Field(default=None, max_length=5000)
+    status: str | None = Field(default=None, pattern="^(open|closed)$")
+    visibility: str | None = Field(default=None, pattern="^(public|college_exclusive)$")
 
 
 class JobResponse(BaseModel):
@@ -32,6 +36,9 @@ class JobResponse(BaseModel):
     experience_required: str | None = None
     required_skills: str | None = None
     created_by: int | None = None
+    organization_id: int | None = None
+    status: str = "open"
+    visibility: str = "public"
     created_at: datetime | None = None
 
 

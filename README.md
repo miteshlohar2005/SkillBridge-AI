@@ -2,11 +2,12 @@
 
 An Industry-Academia Intelligence Platform built with FastAPI, Next.js 14, PostgreSQL/SQLite, Alembic, ChromaDB (migrating to Qdrant in Phase 3), Groq, and SerpApi.
 
-## Features (Phase 1 Baseline)
+## Features (Phase 1 & Phase 2.1 Multi-Tenant Portals)
 
 - **Auth & RBAC** — JWT authentication (`python-jose` + SHA-256 pre-hashed `bcrypt`), sliding-window auth rate limiting, role-based access (`student`, `company`, `college`, `admin`), admin approval for company/college accounts, and CLI admin provisioning (`python -m app.cli create-admin`).
-- **Secure Resume Upload & Parsing** — Validated PDF upload (extension, `%PDF-` signature, 5 MB default cap, UUID filenames), PyMuPDF extraction, and unified 55-skill taxonomy extraction.
-- **Job Management & Matching** — Company/admin-protected job CRUD, skill-overlap matching, career analysis, and profile management (`/profile`).
+- **Multi-Tenant Role Portals** — Role-scoped frontend portals (`/student/*`, `/company/*`, `/college/*`, `/admin/*`) backed by tenant-isolated backend routers (`/organizations/*`, `/admin/*`, `/college/*`, `/company/*`, `/students/me/*`), with clear upcoming-phase indicators for Phase 4 (LangGraph memory/citations, Learning Roadmaps, Interview Prep) and Phase 5 (Consent-gated Talent Discovery).
+- **Secure Resume Upload & Parsing** — Validated PDF upload (extension, `%PDF-` signature, 5 MB default cap, UUID filenames), PyMuPDF extraction, and unified skill taxonomy extraction.
+- **Job Management & Matching** — Company/admin-protected job CRUD (with org ownership, status, and visibility), skill-overlap matching, career analysis, and profile management.
 - **AI Career Advice & Assistant** — Groq-backed career advice and ChromaDB-grounded career assistant (strictly fails with HTTP `503` when `GROQ_API_KEY` is unconfigured; zero fabricated AI responses).
 - **Live Market Intelligence (SerpApi)** — Ranks missing skills by jobs unlocked per week using live Google Jobs and 12-month Google Trends data with 24h file caching.
 - **ATS CV Builder** — Rewrites resumes for target jobs using Groq with deterministic anti-fabrication provenance checks (`cv_tailor.py`) and exports ATS-clean PDF and DOCX files.

@@ -23,15 +23,14 @@
 
 ---
 
-## Phase 2: Data Model Expansion & Portal Foundations
-**Goal:** Introduce core domain schemas and multi-portal UI shell.
-- Create SQLAlchemy models + Alembic migrations for `organizations`, `student_profiles`, `company_profiles`, `college_cohorts`, `skills`, `resume_skills`, `job_applications`, `industry_projects`, `project_applications`, `learning_roadmaps`, `chat_sessions`, `chat_messages`, and `audit_logs`.
-- Unify skill extraction around `skill_taxonomy.py` (expanding aliases and taxonomy management).
-- Build responsive SaaS AppShell layout (sidebar + mobile drawer + role-aware navigation) and dedicated route groups:
-  - `/student/*` (Dashboard, Resumes, Market Scan, CV Builder, Roadmaps, Interview Prep, Projects, Assistant)
-  - `/company/*` (Dashboard, Jobs, Candidate Matching, Industry Projects)
-  - `/college/*` (Dashboard, Cohorts, Skill Gap Analytics, Institutional KB)
-  - `/admin/*` (Users/Orgs, Knowledge Base, RAG Eval, Audit Logs)
+## Phase 2 & 2.1: Data Model Expansion, Portal Foundations & Stabilization (COMPLETE)
+**Goal:** Introduce multi-tenant organization schemas, role-scoped APIs, and stabilized four-portal UI shell without fabricated future-phase features.
+- [x] Create SQLAlchemy models + Alembic migrations (`001_phase2_organizations`, `160c70af89be`) for `organizations`, `organization_memberships`, `college_cohorts`, `departments`, `User.organization_id`/`cohort_id`, and `Job.organization_id`/`status`/`visibility`.
+- [x] Implement and isolate portal API routers: `/api/v1/organizations/*`, `/api/v1/admin/*` (`/statistics`, `/organizations`, `/organizations/{id}/verify`, `/users`, `/users/pending`), `/api/v1/college/*`, `/api/v1/company/*`, and `/api/v1/students/me/*`.
+- [x] Repair shared UI kit (`ui.tsx`: `Button`, `ButtonLink`, non-interactive `Badge`, semantic `Table*` components), `RequireAuth allowedRoles`, role-aware `Navbar`, and strongly typed `frontend/lib/api.ts`.
+- [x] Stabilize all 4 frontend route groups (`/student/*`, `/company/*`, `/college/*`, `/admin/*`), displaying clear Upcoming Phase 4/5 states for deferred RAG/Roadmap/Interview/Consent-Discovery workflows.
+- [x] **Verification:** `pip check` clean, `2/2` `test_migrations.py`, `58/58` `pytest` (including 5 new Phase 2 regression tests), `0` ESLint errors, `0` TypeScript errors, `35/35` Next.js production build routes, live `uvicorn` runtime/isolation verification, and `31/31` standalone HTTP `200` checks.
+- *Deferred per Phase Roadmap:* `chat_sessions`/`chat_messages`, `learning_roadmaps`, AI interview sessions, `notification_preferences` persistence (Phase 4); consent-gated `talent-discovery` & `industry_projects` marketplace (Phase 5).
 
 ---
 

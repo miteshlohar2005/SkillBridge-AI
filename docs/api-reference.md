@@ -4,7 +4,7 @@ Base prefix: `/api/v1` (plus root health `GET /`).
 
 ---
 
-## 1. Existing & Phase 1 Hardened Endpoints [VERIFIED]
+## 1. Verified Endpoints (Phase 1 + Phase 2/2.1) [VERIFIED]
 
 | Method | Path | Auth / RBAC | Status / Notes |
 | :--- | :--- | :--- | :--- |
@@ -12,24 +12,47 @@ Base prefix: `/api/v1` (plus root health `GET /`).
 | `GET` | `/api/v1/health` | No | Executes `SELECT 1` DB connectivity check (`503` on failure) |
 | `POST` | `/api/v1/auth/register` | No (Rate-limited) | Student auto-approved; company/college created `pending`; `admin` rejected (`403`) |
 | `POST` | `/api/v1/auth/login` | No (Rate-limited) | Rejects `pending`/`rejected`/`inactive` (`403`); returns JWT using `ACCESS_TOKEN_EXPIRE_MINUTES` |
-| `GET` | `/api/v1/auth/me` | Bearer | Returns `{id, full_name, email, role, approval_status, is_active, created_at}` |
+| `GET` | `/api/v1/auth/me` | Bearer | Returns current `UserResponse` |
 | `GET` | `/api/v1/users/me` | Bearer | Returns current user profile |
-| `PUT` | `/api/v1/users/me` | Bearer | Updates `full_name` / `email` (wired to `/profile` UI) |
-| `DELETE` | `/api/v1/users/me` | Bearer | Sets `is_active = False` (wired to `/profile` UI) |
+| `PUT` | `/api/v1/users/me` | Bearer | Updates `full_name` / `email` |
+| `DELETE` | `/api/v1/users/me` | Bearer | Sets `is_active = False` |
+| `GET` | `/api/v1/organizations/` | Bearer | Lists caller's active organizations |
+| `POST` | `/api/v1/organizations/` | `admin` | Creates organization (`201`; `409` on duplicate name) |
+| `GET` | `/api/v1/organizations/{org_id}` | Member or `admin` | Returns organization details (`403` for non-members) |
+| `PUT` | `/api/v1/organizations/{org_id}` | `admin` | Updates organization fields |
+| `DELETE` | `/api/v1/organizations/{org_id}` | `admin` | Deletes organization |
+| `POST` | `/api/v1/organizations/{org_id}/members` | `admin` | Adds member to organization |
+| `GET` | `/api/v1/organizations/{org_id}/members` | Member or `admin` | Lists organization memberships |
+| `GET` | `/api/v1/admin/statistics` | `admin` | Platform aggregate counts (organizations, users by role, pending approvals, jobs, resumes) |
+| `GET` | `/api/v1/admin/organizations` | `admin` | Paginated organization list with member counts |
+| `POST` | `/api/v1/admin/organizations/{org_id}/verify` | `admin` | Marks organization verified |
+| `GET` | `/api/v1/admin/users` | `admin` | Paginated user list (zero secrets/password hashes exposed) |
 | `GET` | `/api/v1/admin/users/pending` | `admin` | Lists pending company/college registrations |
 | `POST` | `/api/v1/admin/users/{user_id}/approve` | `admin` | Approves and activates pending user |
 | `POST` | `/api/v1/admin/users/{user_id}/reject` | `admin` | Rejects and deactivates user |
 | `PATCH` | `/api/v1/admin/users/{user_id}/role` | `admin` | Updates role (blocks admin self-demotion) |
+| `GET` | `/api/v1/college/profile` | `college`, `admin` | Caller's isolated college organization summary |
+| `GET` | `/api/v1/college/cohorts` | `college`, `admin` | Lists cohorts scoped strictly to caller's college |
+| `POST` | `/api/v1/college/cohorts` | `college`, `admin` | Creates cohort scoped to caller's college (`201`) |
+| `GET` | `/api/v1/college/departments` | `college`, `admin` | Lists departments scoped strictly to caller's college |
+| `POST` | `/api/v1/college/departments` | `college`, `admin` | Creates department scoped to caller's college (`201`) |
+| `GET` | `/api/v1/college/students` | `college`, `admin` | Lists enrolled student summaries + skills strictly within caller's college |
+| `GET` | `/api/v1/company/profile` | `company`, `admin` | Caller's company summary & job counts |
+| `GET` | `/api/v1/company/jobs` | `company`, `admin` | Lists jobs owned by caller's company organization or created by caller |
+| `GET` | `/api/v1/students/me/profile` | `student`, `admin` | Student profile + org/cohort + resume count + extracted skills |
+| `GET` | `/api/v1/students/me/skills` | `student`, `admin` | Categorized taxonomy skills across student's resumes |
+| `GET` | `/api/v1/students/me/job-matches` | `student`, `admin` | Ranks open jobs by deterministic skill fit against student resumes |
+| `GET` | `/api/v1/students/me/skill-gap` | `student`, `admin` | Aggregate skill gap analysis vs. open jobs |
 | `POST` | `/api/v1/resumes/upload` | `student`, `admin` | Validates `.pdf`, `%PDF-`, size limit, PyMuPDF parse; stores UUID filename |
 | `GET` | `/api/v1/resumes/` | `student`, `admin` | Lists current user's resumes (`file_path` omitted) |
 | `GET` | `/api/v1/resumes/{resume_id}` | `student`, `admin` (owner) | Fetches owned resume metadata |
 | `DELETE` | `/api/v1/resumes/{resume_id}` | `student`, `admin` (owner) | Deletes owned resume DB record and file |
-| `GET` | `/api/v1/resumes/{resume_id}/analysis` | `student`, `admin` (owner) | Returns `{name, skills}` using unified 55-skill taxonomy |
-| `POST` | `/api/v1/jobs/` | `company`, `admin` | Creates job posting recording `created_by` |
+| `GET` | `/api/v1/resumes/{resume_id}/analysis` | `student`, `admin` (owner) | Returns `{name, skills}` using unified taxonomy |
+| `POST` | `/api/v1/jobs/` | `company`, `admin` | Creates job posting recording `created_by`, `organization_id`, `status`, `visibility` |
 | `GET` | `/api/v1/jobs/` | Bearer | Lists job postings (newest first) |
 | `GET` | `/api/v1/jobs/{job_id}` | Bearer | Gets job by ID |
-| `PUT` | `/api/v1/jobs/{job_id}` | `company` (owner), `admin` | Updates owned job posting |
-| `DELETE` | `/api/v1/jobs/{job_id}` | `company` (owner), `admin` | Deletes owned job posting |
+| `PUT` | `/api/v1/jobs/{job_id}` | `company` (owner/org member), `admin` | Updates owned job posting (`status`, `visibility`, description, etc.) |
+| `DELETE` | `/api/v1/jobs/{job_id}` | `company` (owner/org member), `admin` | Deletes owned job posting |
 | `GET` | `/api/v1/jobs/{job_id}/skills` | Bearer | Splits `required_skills` CSV string |
 | `POST` | `/api/v1/jobs/{job_id}/match/{resume_id}` | `student`, `admin` (owner) | Returns `{match_score, matched_skills, missing_skills}` |
 | `POST` | `/api/v1/jobs/{job_id}/career-analysis/{resume_id}` | `student`, `admin` (owner) | Adds `skill_gap_count` & recommendations |

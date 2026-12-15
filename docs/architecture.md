@@ -2,14 +2,14 @@
 
 ---
 
-## 1. Current Architecture (Post-Phase 1 Hardened Baseline) [VERIFIED]
+## 1. Current Architecture (Post-Phase 2.1 Stabilized Baseline) [VERIFIED]
 
-The current codebase implements a 3-container architecture (`frontend`, `backend`, `db`) with hardened RBAC, Alembic migrations, local validated file storage, and a stabilized lazy-initialized ChromaDB store inside the backend container.
+The current codebase implements a 3-container architecture (`frontend`, `backend`, `db`) with multi-tenant organization isolation, role-based portals (`/student/*`, `/company/*`, `/college/*`, `/admin/*`), Alembic migrations (`160c70af89be` head), local validated file storage, and a stabilized lazy-initialized ChromaDB store inside the backend container.
 
 ```mermaid
 flowchart LR
-    U["User Browser"] --> FE["Next.js 14 Frontend (:3000)\nRole-aware UI + Mobile Nav"]
-    FE -->|REST JSON + Bearer JWT| BE["FastAPI Backend (:8000)\nRBAC + Rate Limiter + Lifespan"]
+    U["User Browser"] --> FE["Next.js 14 Frontend (:3000)\n4 Role Portals + Phase 1 Views"]
+    FE -->|REST JSON + Bearer JWT| BE["FastAPI Backend (:8000)\nRBAC + Tenant Isolation + Rate Limiter"]
     BE -->|SQLAlchemy 2.0 + Alembic| DB[("PostgreSQL 16 / SQLite")]
     BE -->|Lazy PersistentClient| CH[("ChromaDB\nDeduplicated 5-doc KB")]
     BE -->|UUID File I/O| FS["Local Disk\nstorage/resumes & serpapi_cache"]
@@ -18,15 +18,15 @@ flowchart LR
 ```
 
 ### Current Module Boundaries
-- **API Layer (`backend/app/api/v1/`):** `auth`, `users`, `admin`, `resumes`, `jobs`, `market`, `cv`, `health`.
-- **Service Layer (`backend/app/services/`):** Auth (RBAC + approval), user, validated resume parsing/analysis (unified 55-skill taxonomy), job matching/analysis, career assistant, AI advice, RAG service, lazy vector store, market intelligence, SerpApi client, CV tailor, CV renderer.
-- **Data Layer (`backend/app/models/`, `repositories/`, `alembic/`):** 3 Alembic-managed ORM models (`User`, `Resume`, `Job`), synchronous SQLAlchemy sessions (`echo=False` by default).
-- **Frontend (`frontend/app/`):** 9 App Router pages (`/`, `/login`, `/register`, `/dashboard`, `/resumes`, `/jobs`, `/jobs/[id]`, `/market`, `/cv-builder`, `/profile`).
+- **API Layer (`backend/app/api/v1/`):** `auth`, `users`, `admin`, `organizations`, `college`, `company`, `students`, `resumes`, `jobs`, `market`, `cv`, `health`.
+- **Service Layer (`backend/app/services/`):** Auth (RBAC + approval), user, validated resume parsing/analysis (`skill_taxonomy.py`), job matching/analysis, career assistant, AI advice, RAG service, lazy vector store, market intelligence, SerpApi client, CV tailor, CV renderer.
+- **Data Layer (`backend/app/models/`, `repositories/`, `alembic/`):** Alembic-managed ORM models (`User`, `Resume`, `Job`, `Organization`, `Membership`, `CollegeCohort`, `Department`), synchronous SQLAlchemy sessions (`echo=False` by default).
+- **Frontend (`frontend/app/`):** 35 compiled Next.js App Router build routes covering Phase 1 core pages (`/`, `/login`, `/register`, `/dashboard`, `/resumes`, `/jobs`, `/jobs/[id]`, `/market`, `/cv-builder`, `/profile`) and dedicated `/student/*`, `/company/*`, `/college/*`, `/admin/*` portals.
 
-### Remaining Architectural Gaps (Targeted in Phases 2–6)
-1. Multi-tenant `organizations` isolation and dedicated Student / Company / College / Admin portals (Phase 2).
-2. Embedded ChromaDB remains single-node without chunking, hybrid search, reranking, or Qdrant HNSW (Phase 3).
-3. No LangGraph agentic orchestration, persistent conversation memory, learning roadmaps, or mock interviews yet (Phase 4).
+### Remaining Architectural Gaps (Targeted in Phases 3–6)
+1. Embedded ChromaDB remains single-node without chunking, hybrid search, reranking, or Qdrant HNSW (Phase 3).
+2. No LangGraph agentic orchestration, persistent conversation memory (`chat_sessions`), inline citations, persisted learning roadmaps, or mock interview sessions yet (Phase 4).
+3. Consent-gated Talent Discovery and Industry Project Marketplace belong to Phase 5.
 4. In-memory auth rate limiter is single-worker only (Redis backing in Phase 3/6).
 
 ---

@@ -4,12 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import RequireAuth from "@/components/RequireAuth";
 import { useAuth } from "@/lib/auth-context";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card } from "@/components/ui";
 import * as api from "@/lib/api";
+
+const ROLE_PORTAL_HREF: Record<string, string> = {
+  student: "/student/dashboard",
+  company: "/company/dashboard",
+  college: "/college/dashboard",
+  admin: "/admin/dashboard",
+};
 
 function DashboardContent() {
   const { user } = useAuth();
   const isStudentOrAdmin = user?.role === "student" || user?.role === "admin";
+  const portalHref = user ? ROLE_PORTAL_HREF[user.role] ?? "/student/dashboard" : "/dashboard";
   const [resumeCount, setResumeCount] = useState<number | null>(null);
   const [jobCount, setJobCount] = useState<number | null>(null);
 
@@ -31,7 +39,14 @@ function DashboardContent() {
             Here&apos;s a quick overview of your account.
           </p>
         </div>
-        {user && <Badge>{user.role}</Badge>}
+        {user && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge>{user.role}</Badge>
+            <ButtonLink href={portalHref} size="sm">
+              Open {user.role} portal →
+            </ButtonLink>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

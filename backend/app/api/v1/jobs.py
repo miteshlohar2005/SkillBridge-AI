@@ -36,11 +36,18 @@ job_service = JobService()
 def _ensure_job_mutable(job, current_user: User) -> None:
     if current_user.role == UserRole.ADMIN.value:
         return
-    if job.created_by is None or job.created_by != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to modify this job posting",
-        )
+    if job.created_by == current_user.id:
+        return
+    if (
+        current_user.organization_id is not None
+        and job.organization_id is not None
+        and job.organization_id == current_user.organization_id
+    ):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have permission to modify this job posting",
+    )
 
 
 def _load_job_and_resume_skills(
@@ -68,7 +75,12 @@ def create_job(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(UserRole.COMPANY, UserRole.ADMIN)),
 ):
-    return job_service.create_job(db, data, created_by=current_user.id)
+    return job_service.create_job(
+        db,
+        data,
+        created_by=current_user.id,
+        organization_id=current_user.organization_id,
+    )
 
 
 @router.get("/", response_model=list[JobResponse])
